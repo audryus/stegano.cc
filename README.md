@@ -33,7 +33,7 @@ docker compose -f ./build/docker-compose.yaml up --build   # local image that co
 
 ### Configuration
 
-Defaults come from the embedded `config/config.yaml`. Set `CONF_DIR` to read `config.yaml` from another directory. Environment variables always win:
+Defaults come from the embedded `config/config.yaml`. If `CONF_DIR` is set and contains a `config.yaml`, its keys override the defaults (a missing file is ignored). Environment variables always win:
 
 | Variable       | Meaning                                                    |
 |----------------|------------------------------------------------------------|

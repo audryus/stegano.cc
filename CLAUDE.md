@@ -41,7 +41,7 @@ stegano.cc is a Go (1.27+) web app built on Fiber v2. It encrypts a secret with 
 
 **Middleware** (`middleware/middleware.go`): recover, request id (`X-Kong-Request-Id`), zerolog access log (never logs bodies; skips `/public/`), security headers + CSP, compression, and a POST-only rate limiter keyed by `CF-Connecting-IP` / the first `X-Forwarded-For` hop. The rate limiter is disabled when `ENV=local`.
 
-**Config.** `config.New()` loads the embedded YAML, or `$CONF_DIR/config.yaml` if set, then applies env overrides: `ENV`, `SERVER_ADDR` (public base URL for canonical/OG/sitemap), `HTTP_ADDR`, `LOGGER_LEVEL`, `RATE_LIMIT`, `APP_VERSION`.
+**Config.** `config.New()` layers the embedded YAML, then `$CONF_DIR/config.yaml` if that file exists (partial overrides; a missing file is ignored because the image ships only the binary), then env overrides: `ENV`, `SERVER_ADDR` (public base URL for canonical/OG/sitemap), `HTTP_ADDR`, `LOGGER_LEVEL`, `RATE_LIMIT`, `APP_VERSION`.
 
 ## Tests
 
