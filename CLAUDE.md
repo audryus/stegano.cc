@@ -13,7 +13,9 @@ stegano.cc is a Go (1.27+) web app built on Fiber v2. It encrypts a secret with 
 - Run a single test: `go test ./decrypt/control -run TestDecryptTextOnly -v`
 - `air`: live reload via `make air` (Linux paths)
 - `make docker`: `build/Dockerfile` does **not** compile anything. It copies a prebuilt `bin/app` into a `scratch` image, because building inside Docker is too slow in GitHub Actions. Keep it that way. `build/Dockerfile.local` (used by docker-compose) does compile inside Docker.
-- `make version` (lazyver) and `make release` (goreleaser).
+- Versioning: `make version` runs lazyver (github.com/audryus/lazyver). It installs git hooks that bump `.lazyver.yaml` from the conventional-commit prefix (`feat:`, `docs:`, `chore:` → minor; `fix:`, `refactor:` → patch) and amend the file into the same commit. `make build` injects that version with `-ldflags -X …/config.Version`, so `config.yaml`'s `version: dev` is never edited by hand.
+- Pushing any branch other than `trunk` opens or updates a PR to trunk (`auto-pr.yml`, authored with the `TOKEN` PAT so the PR's CI is triggered).
+- CI (`.github/workflows/ci.yml`): PRs run tests plus `make release-check` (`.github/scripts/check-version.sh`: the version must be new). Pushes to `trunk` test, create the `vX.Y.Z` tag, then call `release.yml`, which builds linux/arm64, pushes `audryus/stegano-cc:vX.Y.Z` and `:latest`, and creates the GitHub release.
 
 ## Architecture
 

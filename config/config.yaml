@@ -4,7 +4,7 @@ server:
 
 app:
   name: 'Stegano.cc'
-  version: '1.3.0'
+  version: 'dev' # real builds inject the .lazyver.yaml version (see Makefile)
   env: 'local'
   rateLimit: 20
 

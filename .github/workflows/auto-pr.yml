@@ -1,0 +1,69 @@
+# Pushing any branch (except trunk) opens a PR to trunk, or refreshes the
+# description of the PR that is already open. CI runs on the PR itself.
+#
+# Uses secrets.TOKEN (a personal access token with repo scope), NOT
+# GITHUB_TOKEN: a PR opened with GITHUB_TOKEN does not trigger the
+# pull_request workflows, so CI would never run. With the PAT the PR is
+# authored by you and CI starts right away.
+name: Auto PR
+
+on:
+  push:
+    branches-ignore:
+      - trunk
+      - "dependabot/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: auto-pr-${{ github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  auto-pr:
+    name: Open or update PR to trunk
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Create or update pull request
+        env:
+          GH_TOKEN: ${{ secrets.TOKEN }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::Missing secret TOKEN: a personal access token with 'repo' scope (Settings → Secrets and variables → Actions)."
+            exit 1
+          fi
+
+          git fetch -q origin trunk
+          commits=$(git log --reverse --no-merges --pretty=format:'- %s (%h)' origin/trunk..HEAD)
+          if [ -z "$commits" ]; then
+            echo "No commits ahead of trunk, nothing to do."
+            exit 0
+          fi
+
+          version=$(sed -n 's/^version: *//p' .lazyver.yaml | tr -d "\"' ")
+          trunk_version=$(git show origin/trunk:.lazyver.yaml | sed -n 's/^version: *//p' | tr -d "\"' ")
+          if [ "$version" = "$trunk_version" ]; then
+            release="⚠️ \`.lazyver.yaml\` is still **$version**, the same as trunk. Run \`make version\` and make a conventional commit, or the *Version is new* check fails."
+          else
+            release="Merging releases **$version** (trunk is $trunk_version): tag, Docker image \`audryus/stegano-cc:$version\` and GitHub release."
+          fi
+
+          body=$(printf '**Branch:** `%s` → `trunk`\n\n%s\n\n### Commits\n\n%s\n\n<sub>Opened automatically by the Auto PR workflow; the description is refreshed on every push.</sub>\n' \
+            "$BRANCH" "$release" "$commits")
+
+          pr=$(gh pr list --head "$BRANCH" --base trunk --state open --json number --jq '.[0].number // empty')
+          if [ -n "$pr" ]; then
+            # keep a title you may have edited; only refresh the description
+            gh pr edit "$pr" --body "$body"
+            echo "Updated PR #$pr" >> "$GITHUB_STEP_SUMMARY"
+          else
+            title=$(git log --reverse --no-merges --pretty=format:'%s' origin/trunk..HEAD | head -n 1)
+            url=$(gh pr create --base trunk --head "$BRANCH" --title "$title" --body "$body")
+            echo "Opened $url" >> "$GITHUB_STEP_SUMMARY"
+          fi

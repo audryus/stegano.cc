@@ -22,6 +22,13 @@ import (
 //go:embed config.yaml
 var defaults []byte
 
+// Version is the release version, injected at build time from .lazyver.yaml:
+//
+//	go build -ldflags "-X github.com/audryus/steganocc/config.Version=1.2.3"
+//
+// When set it replaces app.version from the YAML; APP_VERSION still wins.
+var Version string
+
 type (
 	Config struct {
 		Server Server `yaml:"server"`
@@ -81,6 +88,10 @@ func New() (Config, error) {
 				return cfg, fmt.Errorf("config: parse %s: %w", path, err)
 			}
 		}
+	}
+
+	if Version != "" {
+		cfg.App.Version = Version
 	}
 
 	if err := cleanenv.ReadEnv(&cfg); err != nil {
