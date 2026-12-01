@@ -32,11 +32,15 @@ var Pages = []struct {
 func Handle(app *fiber.App, cfg config.Config) {
 	base := cfg.BaseURL()
 
-	// Versioned URLs (?v=…) are immutable; others get a short cache.
+	// Versioned URLs (?v=…) are immutable; others get a short cache. Locally
+	// the version doesn't change between edits, so nothing is cached.
 	app.Use("/public", func(c *fiber.Ctx) error {
-		if c.Query("v") != "" {
+		switch {
+		case cfg.IsLocal():
+			c.Set(fiber.HeaderCacheControl, "no-cache")
+		case c.Query("v") != "":
 			c.Set(fiber.HeaderCacheControl, "public, max-age=31536000, immutable")
-		} else {
+		default:
 			c.Set(fiber.HeaderCacheControl, "public, max-age=86400")
 		}
 		return c.Next()

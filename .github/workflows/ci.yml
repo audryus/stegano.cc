@@ -1,0 +1,123 @@
+# Pull request: test + check that .lazyver.yaml holds a new version.
+# Push to trunk: test the merged result, tag it with the lazyver version, then
+# run the release workflow for that tag (build, Docker push, GitHub release).
+name: CI
+
+on:
+  pull_request:
+    branches: [trunk]
+  push:
+    branches: [trunk]
+
+permissions:
+  contents: read
+
+concurrency:
+  # PRs: a new push cancels the previous run. Trunk: one run per commit, so
+  # no version is ever skipped.
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: go.mod is tidy
+        run: go mod tidy -diff
+
+      - name: gofmt
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "::error::Run gofmt on: $unformatted"
+            exit 1
+          fi
+
+      - name: go vet
+        run: go vet ./...
+
+      - name: Test (race detector)
+        run: go run gotest.tools/gotestsum@latest --format testdox -- -race -count=1 ./...
+
+      - name: Build
+        run: make build
+
+  vulncheck:
+    name: Vulnerabilities
+    runs-on: ubuntu-latest
+    # informative: a new advisory in a dependency shouldn't block unrelated work
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
+  version:
+    name: Version is new
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: sh .github/scripts/check-version.sh
+        env:
+          BASE_REF: ${{ github.base_ref }}
+
+  tag:
+    name: Tag release
+    needs: test
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      created: ${{ steps.tag.outputs.created }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: tag
+        name: Create tag from .lazyver.yaml
+        run: |
+          version=$(sed -n 's/^version: *//p' .lazyver.yaml | tr -d "\"' ")
+          if ! echo "$version" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error file=.lazyver.yaml::invalid version '$version'"
+            exit 1
+          fi
+          echo "tag=$version" >> "$GITHUB_OUTPUT"
+
+          if git ls-remote --exit-code --tags origin "refs/tags/$version" >/dev/null; then
+            echo "::warning::Tag $version already exists, nothing to release. Were the commits made without the lazyver hooks ('make version')?"
+            echo "created=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$version" -m "Release $version"
+          git push origin "refs/tags/$version"
+          echo "created=true" >> "$GITHUB_OUTPUT"
+          echo "Tagged **$version**" >> "$GITHUB_STEP_SUMMARY"
+
+  # A tag pushed with GITHUB_TOKEN does not trigger other workflows, so the
+  # release is called directly. Tags pushed by hand trigger release.yml itself.
+  release:
+    name: Release
+    needs: tag
+    if: needs.tag.outputs.created == 'true'
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.tag.outputs.tag }}
+    permissions:
+      contents: write
+    secrets: inherit

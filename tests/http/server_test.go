@@ -33,7 +33,12 @@ const (
 
 func newApp(t *testing.T) *fiber.App {
 	t.Helper()
-	t.Setenv("ENV", "local") // no rate limit
+	return newAppEnv(t, "local") // no rate limit
+}
+
+func newAppEnv(t *testing.T, env string) *fiber.App {
+	t.Helper()
+	t.Setenv("ENV", env)
 	t.Setenv("LOGGER_LEVEL", "error")
 	var app *fiber.App
 	fxtest.New(t, server.Module, fx.NopLogger, fx.Populate(&app)).RequireStart()
@@ -170,9 +175,22 @@ func TestStaticAssets(t *testing.T) {
 			t.Errorf("%s: content type %q", path, res.Header.Get("Content-Type"))
 		}
 	}
+	// locally assets change without a version bump, so nothing is cached
 	res, _ := do(t, app, httptest.NewRequest(http.MethodGet, "/public/js/app.js?v=1", nil))
-	if !strings.Contains(res.Header.Get("Cache-Control"), "immutable") {
-		t.Errorf("versioned asset Cache-Control = %q", res.Header.Get("Cache-Control"))
+	if got := res.Header.Get("Cache-Control"); got != "no-cache" {
+		t.Errorf("local asset Cache-Control = %q", got)
+	}
+}
+
+func TestStaticAssetsCachedInProduction(t *testing.T) {
+	app := newAppEnv(t, "prod")
+	res, _ := do(t, app, httptest.NewRequest(http.MethodGet, "/public/js/app.js?v=1.2.3", nil))
+	if got := res.Header.Get("Cache-Control"); !strings.Contains(got, "immutable") {
+		t.Errorf("versioned asset Cache-Control = %q", got)
+	}
+	res, _ = do(t, app, httptest.NewRequest(http.MethodGet, "/public/js/app.js", nil))
+	if got := res.Header.Get("Cache-Control"); strings.Contains(got, "immutable") {
+		t.Errorf("unversioned asset must not be immutable: %q", got)
 	}
 }
 

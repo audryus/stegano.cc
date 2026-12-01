@@ -92,3 +92,23 @@ func TestNewConfDirInvalid(t *testing.T) {
 		t.Fatal("a broken config file must still fail loudly")
 	}
 }
+
+func TestNewInjectedVersion(t *testing.T) {
+	t.Setenv("CONF_DIR", "")
+	old := Version
+	t.Cleanup(func() { Version = old })
+
+	Version = "9.8.7"
+	cfg, err := New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.App.Version != "9.8.7" {
+		t.Fatalf("injected version not used: %q", cfg.App.Version)
+	}
+
+	t.Setenv("APP_VERSION", "1.0.0-rc1")
+	if cfg, _ = New(); cfg.App.Version != "1.0.0-rc1" {
+		t.Fatalf("APP_VERSION should win: %q", cfg.App.Version)
+	}
+}
