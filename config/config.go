@@ -1,14 +1,17 @@
 // Package config loads the application configuration.
 //
-// Defaults come from the embedded config.yaml. When CONF_DIR is set, the
-// config.yaml in that directory is used instead. Environment variables always
-// override file values (see the env tags).
+// Values are layered: the embedded config.yaml first, then $CONF_DIR/config.yaml
+// on top when that file exists (it may set only some keys), then environment
+// variables (see the env tags). A CONF_DIR without a config.yaml is not an
+// error: the container image ships only the binary.
 package config
 
 import (
 	"bytes"
 	_ "embed"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -60,17 +63,26 @@ func (c Config) BaseURL() string { return strings.TrimRight(c.Server.Addr, "/") 
 func New() (Config, error) {
 	var cfg Config
 
-	if dir := os.Getenv("CONF_DIR"); dir != "" {
-		path := filepath.Join(dir, "config.yaml")
-		if err := cleanenv.ReadConfig(path, &cfg); err != nil {
-			return cfg, fmt.Errorf("config: read %s: %w", path, err)
-		}
-		return cfg, nil
-	}
-
 	if err := cleanenv.ParseYAML(bytes.NewReader(defaults), &cfg); err != nil {
 		return cfg, fmt.Errorf("config: parse embedded defaults: %w", err)
 	}
+
+	if dir := os.Getenv("CONF_DIR"); dir != "" {
+		path := filepath.Join(dir, "config.yaml")
+		f, err := os.Open(path)
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+			// nothing to override
+		case err != nil:
+			return cfg, fmt.Errorf("config: open %s: %w", path, err)
+		default:
+			defer f.Close()
+			if err := cleanenv.ParseYAML(f, &cfg); err != nil {
+				return cfg, fmt.Errorf("config: parse %s: %w", path, err)
+			}
+		}
+	}
+
 	if err := cleanenv.ReadEnv(&cfg); err != nil {
 		return cfg, fmt.Errorf("config: read env: %w", err)
 	}

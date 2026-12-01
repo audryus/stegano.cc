@@ -47,9 +47,48 @@ func TestNewConfDir(t *testing.T) {
 	}
 }
 
+// Regression: production sets CONF_DIR=./config but the image ships only the
+// binary, so the file is missing. Startup must fall back to the embedded
+// defaults plus env instead of failing.
 func TestNewConfDirMissing(t *testing.T) {
 	t.Setenv("CONF_DIR", filepath.Join(t.TempDir(), "nope"))
+	t.Setenv("ENV", "prod")
+	t.Setenv("SERVER_ADDR", "https://stegano.cc")
+	t.Setenv("HTTP_ADDR", ":3000")
+	cfg, err := New()
+	if err != nil {
+		t.Fatalf("missing CONF_DIR file must not fail: %v", err)
+	}
+	if cfg.App.Env != "prod" || cfg.BaseURL() != "https://stegano.cc" || cfg.Http.Addr != ":3000" {
+		t.Fatalf("env not applied: %+v", cfg)
+	}
+	if cfg.App.Name == "" || cfg.App.Version == "" || cfg.Logger.Level == "" {
+		t.Fatalf("embedded defaults not applied: %+v", cfg)
+	}
+}
+
+func TestNewConfDirPartialOverride(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "config.yaml"), []byte("logger:\n  level: 'debug'\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("CONF_DIR", dir)
+	cfg, err := New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Logger.Level != "debug" || cfg.Http.Addr == "" || cfg.App.Name == "" {
+		t.Fatalf("file should override only its keys: %+v", cfg)
+	}
+}
+
+func TestNewConfDirInvalid(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "config.yaml"), []byte("server: [not a map"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("CONF_DIR", dir)
 	if _, err := New(); err == nil {
-		t.Fatal("expected error for missing config file")
+		t.Fatal("a broken config file must still fail loudly")
 	}
 }
