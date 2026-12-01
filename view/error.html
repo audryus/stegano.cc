@@ -1,0 +1,11 @@
+{{define "content"}}
+<section class="container error-page">
+    <p class="error-code">{{.Result.Code}}</p>
+    <h1>{{.Result.Heading}}</h1>
+    <p class="lead">{{.Result.Text}}</p>
+    <div class="cta-row">
+        <a class="btn btn-primary" href="/">Go to the home page</a>
+        <a class="btn btn-ghost" href="/decrypt">Reveal a secret</a>
+    </div>
+</section>
+{{end}}

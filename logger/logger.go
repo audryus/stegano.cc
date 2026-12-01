@@ -1,6 +1,8 @@
+// Package logger wraps zerolog with a small leveled API.
 package logger
 
 import (
+	"io"
 	"os"
 	"strings"
 
@@ -8,83 +10,55 @@ import (
 	"github.com/rs/zerolog"
 )
 
-type iLog interface {
-	Debug(msg string, keyvals ...interface{})
-	Info(msg string, keyvals ...interface{})
-	Warn(msg string, keyvals ...interface{})
-	Error(msg string, err error, keyvals ...interface{})
-}
-
+// Log is the application logger.
 type Log struct {
-	logger zerolog.Logger
+	base   zerolog.Logger // no caller info, used by the HTTP access log
+	logger zerolog.Logger // adds the caller of Info/Debug/Warn/Error
 }
 
-var _ iLog = (*Log)(nil)
-
+// New builds a logger writing JSON to stdout at the configured level.
 func New(cfg config.Config) *Log {
-	l := zerolog.InfoLevel
-	zerolog.SetGlobalLevel(l)
-	skipFrameCount := 3
+	return NewWithWriter(os.Stdout, cfg.Logger.Level)
+}
 
-	var level zerolog.Level
-
-	switch strings.ToLower(cfg.Logger.Level) {
-	case "error":
-		level = zerolog.ErrorLevel
-	case "warn":
-		level = zerolog.WarnLevel
-	case "debug":
-		level = zerolog.DebugLevel
-	default:
-		level = zerolog.InfoLevel
-	}
-
+// NewWithWriter builds a logger writing to w at the given level.
+func NewWithWriter(w io.Writer, level string) *Log {
+	base := zerolog.New(w).Level(ParseLevel(level)).With().Timestamp().Logger()
 	return &Log{
-		logger: zerolog.New(os.Stdout).
-			With().
-			Timestamp().
-			CallerWithSkipFrameCount(zerolog.CallerSkipFrameCount + skipFrameCount).
-			Logger().Level(level),
+		base: base,
+		// +1 for Info/Debug/..., +1 for log()
+		logger: base.With().CallerWithSkipFrameCount(zerolog.CallerSkipFrameCount + 2).Logger(),
 	}
 }
 
-func (l *Log) Engine() *zerolog.Logger {
-	return &l.logger
-}
-
-func (l *Log) Info(message string, args ...interface{}) {
-	l.log(zerolog.InfoLevel, message, nil, args...)
-}
-
-func (l *Log) Debug(message string, args ...interface{}) {
-	l.log(zerolog.DebugLevel, message, nil, args...)
-}
-
-func (l *Log) Warn(message string, args ...interface{}) {
-	l.log(zerolog.WarnLevel, message, nil, args...)
-}
-
-func (l *Log) Error(message string, err error, args ...interface{}) {
-	l.log(zerolog.ErrorLevel, message, err, args...)
-}
-
-func (l *Log) log(level zerolog.Level, message string, err error, args ...interface{}) {
-	var event *zerolog.Event
-
-	switch level {
-	case zerolog.ErrorLevel:
-		event = l.logger.Error().Err(err)
-	case zerolog.DebugLevel:
-		event = l.logger.Debug()
-	case zerolog.WarnLevel:
-		event = l.logger.Warn()
+// ParseLevel maps a config string to a zerolog level, defaulting to info.
+func ParseLevel(s string) zerolog.Level {
+	switch strings.ToLower(strings.TrimSpace(s)) {
+	case "error":
+		return zerolog.ErrorLevel
+	case "warn", "warning":
+		return zerolog.WarnLevel
+	case "debug":
+		return zerolog.DebugLevel
 	default:
-		event = l.logger.Info()
+		return zerolog.InfoLevel
 	}
+}
 
+// Engine exposes the underlying zerolog logger (without caller info).
+func (l *Log) Engine() *zerolog.Logger { return &l.base }
+
+func (l *Log) Debug(msg string, args ...any) { l.log(l.logger.Debug(), msg, args) }
+func (l *Log) Info(msg string, args ...any)  { l.log(l.logger.Info(), msg, args) }
+func (l *Log) Warn(msg string, args ...any)  { l.log(l.logger.Warn(), msg, args) }
+func (l *Log) Error(msg string, err error, args ...any) {
+	l.log(l.logger.Error().Err(err), msg, args)
+}
+
+func (l *Log) log(e *zerolog.Event, msg string, args []any) {
 	if len(args) == 0 {
-		event.Msg(message)
-	} else {
-		event.Msgf(message, args...)
+		e.Msg(msg)
+		return
 	}
+	e.Msgf(msg, args...)
 }

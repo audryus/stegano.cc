@@ -4,7 +4,7 @@ tmp_dir = "tmp"
 
 [build]
   args_bin = []
-  bin = "bin\\app"
+  bin = "./bin/app"
   cmd = "make air"
   delay = 1000
   exclude_dir = ["bin", "assets", "tmp", "vendor", "testdata"]
@@ -14,7 +14,7 @@ tmp_dir = "tmp"
   follow_symlink = false
   full_bin = ""
   include_dir = []
-  include_ext = ["go", "yaml", "html", "js"]
+  include_ext = ["go", "yaml", "html", "js", "css", "svg", "txt"]
   include_file = []
   kill_delay = "0s"
   log = "build-errors.log"
@@ -24,7 +24,7 @@ tmp_dir = "tmp"
   pre_cmd = []
   rerun = false
   rerun_delay = 500
-  send_interrupt = false
+  send_interrupt = true
   stop_on_error = false
 
 [color]

@@ -1,17 +1,17 @@
 # Step 1: Modules caching
-FROM golang:1.25 AS modules
+FROM golang:1.27 AS modules
 COPY go.mod go.sum /modules/
 WORKDIR /modules
 RUN go mod download
 
 # Step 2: Builder
-FROM golang:1.25 AS builder
+FROM golang:1.27 AS builder
 COPY --from=modules /go/pkg /go/pkg
 COPY . /app
 WORKDIR /app
 RUN go build -ldflags="-w -s" -o bin/app
 
-FROM golang:1.25
+FROM golang:1.27
 WORKDIR /app
 COPY . .
 COPY --from=builder /app/bin/app ./bin/app

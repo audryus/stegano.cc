@@ -1,6 +1,8 @@
-version: v1.1.2
+version: v1.2.0
 major: 1
-minor: 1
-patch: 2
-last: 2025-10-18T14:52:43.01-03:00
-kind: sem
+minor: 2
+patch: 0
+kind: semver
+lastHash: 4e5112ff9517f114cded8c38cbfc28fbae19ed35
+pendingCount: 1
+last: 2026-12-01T20:31:37.280500566-03:00

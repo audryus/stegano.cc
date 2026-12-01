@@ -1,9 +1,143 @@
-{% extends "template/base.html" %}
+{{define "content"}}
+<section class="hero">
+    <div class="container hero-grid">
+        <div class="hero-copy">
+            <p class="eyebrow">{{template "icon-shield"}} Free · No sign-up · Nothing stored</p>
+            <h1>Hide your seed phrase <span class="gradient-text">in plain sight</span></h1>
+            <p class="lead">Stegano.cc encrypts your BIP39 recovery phrase, or any secret, with AES-256 and hides it
+                invisibly inside an ordinary photo. To get it back, you need both the image <em>and</em> your password.</p>
+            <div class="cta-row">
+                <a class="btn btn-primary btn-lg" href="/embed">{{template "icon-image"}} Hide a secret in an image</a>
+                <a class="btn btn-ghost btn-lg" href="/decrypt">{{template "icon-key"}} Reveal a secret</a>
+            </div>
+            <ul class="trust">
+                <li>{{template "icon-check"}} AES-256-GCM</li>
+                <li>{{template "icon-check"}} PBKDF2-SHA256</li>
+                <li>{{template "icon-check"}} Lossless PNG</li>
+            </ul>
+        </div>
 
-{% block content %}
-<div class="fade-enter-active" hx-get="encrypt" hx-trigger="load" hx-push-url="true" hx-target="this"
-    hx-swap="outerHTML swap:0.3s">
+        <div class="hero-visual" aria-hidden="true">
+            <div class="photo">
+                <div class="photo-sky"></div>
+                <div class="photo-sun"></div>
+                <div class="photo-hill photo-hill-back"></div>
+                <div class="photo-hill photo-hill-front"></div>
+                <div class="photo-scan"></div>
+                <div class="photo-badge">{{template "icon-lock"}} 24 words hidden</div>
+            </div>
+            <div class="chips">
+                <span>staff</span><span>update</span><span>garment</span><span>toy</span><span>tornado</span><span>bamboo</span>
+            </div>
+        </div>
+    </div>
+</section>
 
-    <span class="loader"></span>
-</div>
-{% endblock %}
+<section id="how" class="section" aria-labelledby="how-title">
+    <div class="container">
+        <h2 id="how-title" class="section-title">How it works</h2>
+        <p class="section-lead">Three steps. Takes a few seconds.</p>
+        <ol class="steps">
+            <li class="step">
+                <span class="step-num">1</span>
+                <h3>Encrypt</h3>
+                <p>Your phrase is encrypted with AES-256-GCM, using a key derived from your password with PBKDF2-SHA256
+                    (100,000 rounds) and a random salt.</p>
+            </li>
+            <li class="step">
+                <span class="step-num">2</span>
+                <h3>Hide</h3>
+                <p>The encrypted text is written into the least significant bits of the image's pixels. The picture
+                    looks exactly the same as before, and you download it as a lossless PNG.</p>
+            </li>
+            <li class="step">
+                <span class="step-num">3</span>
+                <h3>Reveal</h3>
+                <p>Whenever you need it, upload the image and enter your password. A wrong password reveals nothing,
+                    and any tampering is detected.</p>
+            </li>
+        </ol>
+    </div>
+</section>
+
+<section class="section" aria-labelledby="tools-title">
+    <div class="container">
+        <h2 id="tools-title" class="section-title">Pick a tool</h2>
+        <div class="tools-grid">
+            <a class="tool-card" href="/embed">
+                <span class="tool-icon">{{template "icon-image"}}</span>
+                <h3>Hide in an image</h3>
+                <p>Encrypt a phrase and hide it inside a photo in one go. The recommended way to back up a seed phrase.</p>
+                <span class="tool-link">Hide a secret {{template "icon-arrow"}}</span>
+            </a>
+            <a class="tool-card" href="/decrypt">
+                <span class="tool-icon">{{template "icon-key"}}</span>
+                <h3>Reveal a secret</h3>
+                <p>Recover the phrase from a Stegano.cc image or from an encrypted text, using your password.</p>
+                <span class="tool-link">Reveal a secret {{template "icon-arrow"}}</span>
+            </a>
+            <a class="tool-card" href="/encrypt">
+                <span class="tool-icon">{{template "icon-lock"}}</span>
+                <h3>Encrypt text only</h3>
+                <p>Get an encrypted text you can store anywhere, such as paper, a note or a file, without an image.</p>
+                <span class="tool-link">Encrypt a secret {{template "icon-arrow"}}</span>
+            </a>
+        </div>
+    </div>
+</section>
+
+<section id="security" class="section" aria-labelledby="security-title">
+    <div class="container">
+        <h2 id="security-title" class="section-title">Built for secrets that matter</h2>
+        <div class="features">
+            <div class="feature">
+                <span class="feature-icon">{{template "icon-server"}}</span>
+                <h3>Nothing is stored</h3>
+                <p>Your inputs are processed in memory just long enough to produce the result. No database, no
+                    uploads folder, and form contents are never logged.</p>
+            </div>
+            <div class="feature">
+                <span class="feature-icon">{{template "icon-shield"}}</span>
+                <h3>Authenticated encryption</h3>
+                <p>AES-256-GCM detects a wrong password or a modified image instead of returning garbage.</p>
+            </div>
+            <div class="feature">
+                <span class="feature-icon">{{template "icon-ghost"}}</span>
+                <h3>Invisible by design</h3>
+                <p>The image looks like any other photo in your gallery. Nobody can tell it holds a secret.</p>
+            </div>
+            <div class="feature">
+                <span class="feature-icon">{{template "icon-two"}}</span>
+                <h3>Two things to unlock</h3>
+                <p>Recovering the secret needs the image <em>and</em> the password. Keep them in different places.</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section id="faq" class="section" aria-labelledby="faq-title">
+    <div class="container container-narrow">
+        <h2 id="faq-title" class="section-title">Frequently asked questions</h2>
+        <div class="faq">
+            {{range .Result}}
+            <details>
+                <summary>{{.Q}}</summary>
+                <p>{{.A}}</p>
+            </details>
+            {{end}}
+        </div>
+    </div>
+</section>
+
+<section class="section">
+    <div class="container">
+        <div class="cta-band">
+            <div>
+                <h2>Back up your seed phrase the stealthy way</h2>
+                <p>It takes less than a minute. No account needed.</p>
+            </div>
+            <a class="btn btn-primary btn-lg" href="/embed">Get started {{template "icon-arrow"}}</a>
+        </div>
+    </div>
+</section>
+{{end}}

@@ -4,9 +4,9 @@ server:
 
 app:
   name: 'Stegano.cc'
-  version: '1.1.2'
+  version: '1.2.0'
   env: 'local'
-  rateLimit: '20'
+  rateLimit: 20
 
 logger:
   level: 'info'

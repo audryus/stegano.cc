@@ -1,26 +1,75 @@
-{% extends "template/glass.html" %}
-{% block model %}
-<form hx-post="/encrypt" hx-target="body">
-    <div class="space-y-5">
-        <fieldset class="fieldset">
-            <legend class="fieldset-legend">Password</legend>
-            <input type="password" id="password" name="password" class="input validator input-bordered"
-                placeholder="••••••••" />
-        </fieldset>
+{{define "content"}}
+<section class="page-head container">
+    {{template "breadcrumb" .Meta.Crumbs}}
+    <h1>Encrypt a secret</h1>
+    <p class="lead">Turn your seed phrase into an encrypted text that only your password can unlock. Keep it anywhere,
+        or hide it in an image.</p>
+</section>
 
-        <fieldset class="fieldset">
-            <legend class="fieldset-legend">Secret Phrase</legend>
-            <textarea class="textarea textarea-bordered h-28 w-full validator" id="phrase" name="phrase"
-                placeholder="Type your secret message..."></textarea>
-        </fieldset>
+<div class="container tool">
+    <div class="card">
+        {{- with .Result}}
+        <div class="result" data-autofocus>
+            <div class="result-head">
+                <span class="result-icon">{{template "icon-check"}}</span>
+                <div>
+                    <h2>Encrypted</h2>
+                    <p>Copy this text and store it somewhere safe. Anyone with it still needs your password.</p>
+                </div>
+            </div>
+            <pre class="code-block" id="ciphertext" tabindex="0">{{.Encrypted}}</pre>
+            <div class="btn-row">
+                <button type="button" class="btn btn-primary" data-copy="ciphertext">{{template "icon-copy"}}<span>Copy</span></button>
+                <form action="/embed" method="post">
+                    <input type="hidden" name="intent" value="prefill">
+                    <input type="hidden" name="mode" value="sealed">
+                    <input type="hidden" name="phrase" value="{{.Encrypted}}">
+                    <button type="submit" class="btn btn-ghost">{{template "icon-image"}}<span>Hide it in an image</span></button>
+                </form>
+            </div>
+            <p class="result-foot"><a href="/encrypt">Encrypt another secret</a></p>
+        </div>
+        {{- else}}
+        <form action="/encrypt" method="post" class="form" hx-disabled-elt="find button[type=submit]">
+            {{template "errors" .Errors}}
 
-        <button class="btn btn-primary w-full mt-4">Encrypt</button>
+            <div class="field">
+                <label class="label" for="phrase">Secret</label>
+                <textarea class="input textarea" id="phrase" name="phrase" rows="4" required maxlength="4096"
+                    spellcheck="false" autocapitalize="off" autocomplete="off" data-wordcount="phrase-count"
+                    placeholder="e.g. your 12 or 24-word recovery phrase">{{index .Form "phrase"}}</textarea>
+                <p class="hint" id="phrase-count" aria-live="polite">Seed phrases, passwords or any text up to 4,096 characters.</p>
+            </div>
+
+            {{template "password" (dict "id" "password" "name" "password" "label" "Password" "autocomplete" "new-password" "required" true "minlength" 8 "strength" true "hint" "At least 8 characters. Longer is stronger.")}}
+            {{template "password" (dict "id" "confirm" "name" "confirm" "label" "Confirm password" "autocomplete" "new-password" "required" true "match" "password" "hint" "Type the same password again.")}}
+
+            {{template "submit" "Encrypt"}}
+        </form>
+        {{- end}}
     </div>
-</form>
 
-{% if encrypted %}
-<div role="alert" class="alert break-all mt-6 alert-success">
-    <span> {{ encrypted }}</span>
+    <aside class="aside" aria-label="Tips">
+        <div class="tip">
+            <h2>{{template "icon-shield"}} Good to know</h2>
+            <ul>
+                <li><strong>Use a strong password.</strong> A few random words or 12+ mixed characters.</li>
+                <li><strong>There is no reset.</strong> Without the password, the secret is gone forever.</li>
+                <li><strong>Keep them apart.</strong> Store the password away from the encrypted text.</li>
+            </ul>
+        </div>
+        <div class="tip tip-accent">
+            <h2>{{template "icon-image"}} Want it invisible?</h2>
+            <p><a href="/embed">Hide your secret in an image</a> instead. It encrypts and hides in one step.</p>
+        </div>
+    </aside>
 </div>
-{% endif %}
-{% endblock %}
+
+<section class="container prose">
+    <h2>How the encryption works</h2>
+    <p>Your password is stretched into a 256-bit key with PBKDF2-HMAC-SHA256 (100,000 iterations) and a fresh random
+        salt. The secret is then encrypted with AES-256-GCM, an authenticated cipher. Decrypting with a wrong password
+        or altered text fails safely instead of producing garbage. The output bundles the nonce, ciphertext and salt in
+        a single Base64 text you can <a href="/decrypt">decrypt here</a> whenever you need it.</p>
+</section>
+{{end}}

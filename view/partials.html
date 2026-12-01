@@ -1,0 +1,78 @@
+{{/* Validation / processing errors, shown at the top of a form. */}}
+{{define "errors"}}
+{{- if .}}
+<div class="alert alert-error" role="alert">
+    {{template "icon-alert"}}
+    <div>
+        {{- if eq (len .) 1}}
+        <p>{{index . 0}}</p>
+        {{- else}}
+        <p><strong>Please fix the following:</strong></p>
+        <ul>{{range .}}<li>{{.}}</li>{{end}}</ul>
+        {{- end}}
+    </div>
+</div>
+{{- end}}
+{{end}}
+
+{{/* Password field with show/hide toggle.
+     dict: id, name, label, autocomplete, hint, strength (bool), match (id of field to match), required (bool), minlength */}}
+{{define "password"}}
+<div class="field">
+    <label class="label" for="{{.id}}">{{.label}}</label>
+    <div class="input-group">
+        <input class="input" type="password" id="{{.id}}" name="{{.name}}" autocomplete="{{.autocomplete}}"
+            spellcheck="false" autocapitalize="off" {{if .required}}required{{end}}
+            {{if .minlength}}minlength="{{.minlength}}" {{end}}
+            {{if .strength}}data-strength="{{.id}}-meter" aria-describedby="{{.id}}-meter" {{end}}
+            {{if .match}}data-match="{{.match}}" aria-describedby="{{.id}}-match" {{end}}>
+        <button type="button" class="input-addon" data-toggle-password="{{.id}}" aria-label="Show password"
+            aria-pressed="false">{{template "icon-eye"}}</button>
+    </div>
+    {{- if .strength}}
+    <div class="meter" id="{{.id}}-meter" data-level="0" aria-live="polite">
+        <div class="meter-bar"><span></span><span></span><span></span><span></span></div>
+        <span class="meter-label">{{.hint}}</span>
+    </div>
+    {{- else if .match}}
+    <p class="hint match" id="{{.id}}-match" aria-live="polite">{{.hint}}</p>
+    {{- else if .hint}}
+    <p class="hint">{{.hint}}</p>
+    {{- end}}
+</div>
+{{end}}
+
+{{/* File picker with drag & drop and preview. dict: id, name, label, hint, required (bool) */}}
+{{define "dropzone"}}
+<div class="field">
+    <span class="label" id="{{.id}}-label">{{.label}}</span>
+    <label class="dropzone" for="{{.id}}" data-dropzone>
+        <input class="dropzone-input" type="file" id="{{.id}}" name="{{.name}}" accept="image/png,image/jpeg"
+            aria-labelledby="{{.id}}-label" aria-describedby="{{.id}}-hint" {{if .required}}required{{end}}>
+        <img class="dropzone-preview" alt="" hidden>
+        <span class="dropzone-empty">
+            {{template "icon-upload"}}
+            <span><strong>Drop an image here</strong> or <span class="link">browse</span></span>
+        </span>
+        <span class="dropzone-file" hidden></span>
+    </label>
+    <p class="hint" id="{{.id}}-hint">{{.hint}}</p>
+</div>
+{{end}}
+
+{{/* Visible breadcrumb trail (structured data is emitted in <head>). */}}
+{{define "breadcrumb"}}
+<nav class="breadcrumb" aria-label="Breadcrumb">
+    <ol>
+        <li><a href="/">Home</a></li>
+        {{range .}}<li><a href="{{.Path}}" aria-current="page">{{.Name}}</a></li>{{end}}
+    </ol>
+</nav>
+{{end}}
+
+{{define "submit"}}
+<button class="btn btn-primary btn-block btn-lg" type="submit">
+    <span class="spinner" aria-hidden="true"></span>
+    <span class="btn-label">{{.}}</span>
+</button>
+{{end}}

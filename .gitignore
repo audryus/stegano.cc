@@ -34,3 +34,7 @@ go.work.sum
 /bin
 
 *.db
+# fiber / air artifacts
+*.fiber.gz
+fiber.db
+build-errors.log

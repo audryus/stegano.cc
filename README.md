@@ -1,162 +1,79 @@
 # stegano.cc
-Steganography and things  
-# 🛡️ Encryption Web Application
 
-**stegano.cc** is a lightweight web application for performing **encryption**, **decryption**, and **steganographic embedding** of secret messages inside images.  
-Built in **Go (Golang)** with a clean, modular architecture following the **Boundary–Control–Entity (BCE)** pattern, the project separates presentation, business logic, and core domain responsibilities.
+**stegano.cc** encrypts a secret, such as a BIP39 wallet recovery phrase, with a password, then hides it invisibly inside an ordinary photo. To get the secret back you need both the image **and** the password.
 
-Each core feature — `encrypt`, `decrypt`, `embed` — lives in its own top-level folder, containing:
+- 🔐 **Encrypt**: AES-256-GCM, key derived with PBKDF2-SHA256 (100,000 rounds, random 16-byte salt).
+- 🖼️ **Hide**: LSB steganography in the red, green and blue channels. The output is a lossless PNG that looks like the original.
+- 🔓 **Reveal**: upload the PNG and/or paste the encrypted text, then enter the password. A wrong password or a modified image is detected. You never get garbage back.
+- 🧾 **Nothing stored**: everything is processed in memory. Form contents are never logged and results are sent with `Cache-Control: no-store`.
 
-- **Boundary layer** (`boundary/`): UI templates and HTTP handlers.  
-- **Control layer** (`control/`): Application logic orchestrating the domain and boundaries.  
-- **Entity layer** (shared): Core encryption, key derivation, and image processing logic.  
+Built with Go and [Fiber](https://gofiber.io). The pages are server-rendered with `html/template`, enhanced with [htmx](https://htmx.org) and a small vanilla script. They work with JavaScript disabled.
 
-This organization makes the codebase easy to maintain, test, and extend.
+## Running
 
----
+Requires Go 1.27+.
 
-### 🧩 Project Structure Overview
+```bash
+make run          # build bin/app and serve http://localhost:3000
+air               # live reload (uses `make air`)
+make test         # all tests (gotestsum, testdox output)
+go test ./...     # same, plain
+```
+
+Templates, static files and the default `config/config.yaml` are embedded, so `bin/app` is a self-contained binary that runs from any directory.
+
+### Docker
+
+The image does not compile anything. Build the binary first (CI does this), then:
+
+```bash
+make docker                                         # builds bin/app (CGO off) + scratch image
+docker compose -f ./build/docker-compose.yaml up --build   # local image that compiles inside Docker
+```
+
+### Configuration
+
+Defaults come from the embedded `config/config.yaml`. Set `CONF_DIR` to read `config.yaml` from another directory. Environment variables always win:
+
+| Variable       | Meaning                                                    |
+|----------------|------------------------------------------------------------|
+| `ENV`          | `local` disables the rate limiter and HTTPS upgrades       |
+| `SERVER_ADDR`  | public base URL, used for canonical links, sitemap and OG tags |
+| `HTTP_ADDR`    | listen address (default `0.0.0.0:3000`)                    |
+| `LOGGER_LEVEL` | `debug`, `info`, `warn`, `error`                           |
+| `RATE_LIMIT`   | POST requests per minute per client IP (default 20)        |
+| `APP_VERSION`  | version shown in the footer and used to bust asset caches  |
+
+## Project structure
+
+The project follows **Boundary–Control–Entity**:
 
 ```plaintext
-stegano.cc/
-├── encrypt/      → Encryption feature (boundary + control)
-├── decrypt/      → Decryption feature (boundary + control)
-├── embed/        → Steganographic embedding (boundary + control)
-├── home/         → Landing page and routing
-├── key/          → AES key derivation utilities
-├── logger/       → Structured logging
-├── middleware/   → HTTP middlewares
-├── public/       → Static assets (CSS, JS, favicon)
-├── template/     → Base and layout HTML templates
-├── config/       → Application configuration
-├── build/        → Docker and compose setup
-├── tests/        → Automated tests and sample images
-└── main.go       → Application entrypoint (Fiber web server)
+entity/      core domain, no HTTP
+  cipher/    AES-GCM + PBKDF2, ciphertext wire format
+  stego/     LSB embed/extract, image decoding with size limits
+  problem/   user-facing error messages
+encrypt/ embed/ decrypt/
+  control/   use cases + validation (plain Go, fully tested)
+  boundary/  Fiber handlers + the page template
+home/        landing page (FAQ, structured data)
+view/        layout, partials, icons, renderer, request helpers
+server/      fx wiring, Fiber app, error handler
+middleware/  recover, request id, logging, security headers, rate limit
+public/      embedded static files, robots.txt, sitemap.xml
+config/ logger/
+tests/http/  end-to-end tests through the whole HTTP stack
 ```
 
-## 🐳 Running Locally
+## Wire formats
 
-### with Docker Compose
+Existing images and texts must keep working, so these never change:
 
-You can easily run **stegano.cc** locally using Docker Compose.  
-From the project root, execute:
+- **Encrypted text**: `base64(nonce[12] ‖ AES-GCM ciphertext+tag ‖ salt[16])`.
+- **Hidden payload**: a 4-byte big-endian length, then the encrypted text bytes. Bits are written MSB-first into the least significant bit of R, G, then B of each pixel, row by row. Alpha is untouched. The output is always PNG.
 
-```bash
-docker compose -f ./build/docker-compose.yaml up --build
-```
-Once the build completes, the application will be available at:
+Keep the PNG as a *file*. Messaging apps and social networks re-compress images and erase the hidden data.
 
-👉 http://localhost:3000
+## License
 
-To stop the container:
-```bash
-docker compose -f ./build/docker-compose.yaml down
-```
-### 💻 Running Locally (Development Mode)
-
-If you prefer to run the app directly with Go (without Docker):
-
-1. Install Go 1.25+
-https://go.dev/dl
-
-2. Clone the repository:
-```bash
-git clone https://github.com/yourusername/stegano.cc.git
-cd stegano.cc
-```
-3. Run the application:
-```bash
-go run main.go
-```
-or 
-```bash
-make run
-```
-or with air (https://github.com/air-verse/air)
-```bash
-air
-```
-4. Open your browser at:
-
-👉 http://localhost:3000
-
-This mode is ideal for fast iteration and local debugging.
-
-## 🚀 Features
-
-- 🔐 **Encrypt** — Derive a 256-bit AES key from a password and encrypt a message securely.
-- 🧩 **Embed** — (coming soon) Hide encrypted data inside image files.
-- 🔓 **Decrypt** — Reverse the process to recover the original message.
-
-
-## 🔐 Encrypt
-
-### 📘 Overview
-
-The **Encrypt** feature takes a user-provided **password** and **message**, then produces a secure, Base64-encoded ciphertext.  
-The output can later be embedded in a file or decrypted using the same password.
-
-### ⚙️ How it works
-
-1. A **random salt** (16 bytes) is generated for key derivation.  
-2. The password and salt are processed through **PBKDF2** with **SHA-256** to derive a **32-byte AES-256 key**.  
-3. The message is encrypted using **AES-GCM**, a secure and authenticated cipher mode.  
-4. A random **nonce** is generated for each encryption (ensuring uniqueness).  
-5. The final ciphertext = `nonce + ciphertext + salt`.  
-6. The entire binary blob is **Base64-encoded** to produce printable output.
-
-## 🧩 Embed
-
-### 📘 Overview
-
-The **Embed** feature allows you to **hide encrypted text inside an image file** using **LSB (Least Significant Bit) steganography**.  
-It takes a **message** (usually the encrypted Base64 string) and a **source image file**, then produces a **new PNG** image with the message embedded invisibly in its pixels.
-
-This feature can be used to safely store or share encrypted data inside a regular-looking image.
-
-### ⚙️ How it works
-
-1. The user uploads an image (JPEG or PNG) and provides the message to embed.  
-2. The system converts the image to **RGBA** format for pixel-level access.  
-3. The message is **prefixed with a 4-byte length header** so the extractor knows how many bytes to recover later.  
-4. Each bit of the payload is written into the **least significant bits (LSBs)** of the image’s RGB channels — one bit per channel.  
-5. The result is re-encoded as a **PNG** file (lossless, ensuring message integrity).
-
-## 🔓 Decrypt
-
-### 📘 Overview
-
-The **Decrypt** feature reverses both encryption and embedding operations.  
-It can accept either:
-
-- An **encrypted message string** (Base64-encoded output from the *Encrypt* feature),  
-- Or an **image file** that contains an embedded encrypted message (produced by the *Embed* feature).
-
-Given the correct **password**, it decrypts the hidden data and returns the original plaintext message.
-
-If both a message **and** an image are provided, the function will attempt to decrypt **both** independently using the same password and return two separate plaintext results.
-
-### ⚙️ How it works
-
-1. **If an image file is provided:**
-   - The system decodes the image and extracts the hidden payload using **LSB decoding** (reverse of embedding).
-   - The first 4 bytes define the payload length.
-   - The extracted bytes are Base64-decoded to recover the encrypted ciphertext + salt.
-   - The **salt** (last 16 bytes) is used to derive the AES-256 key using PBKDF2.
-   - The message is decrypted using **AES-GCM**, recovering the original plaintext.
-
-2. **If a message string is provided:**
-   - The Base64-encoded ciphertext is decoded.
-   - The salt (last 16 bytes) is extracted and used to derive the same AES-256 key.
-   - The ciphertext is decrypted with AES-GCM to retrieve the plaintext.
-
-3. Both decrypted results (message and/or image-embedded message) are returned to the caller.
-
----
-
-### ⚠️ Notes
-
-- Both the encrypted message and embedded file use the **same password** for key derivation.  
-- The decryptor can process **either** input type or both simultaneously.  
-- If the wrong password is supplied, AES-GCM authentication will fail, preventing corrupted plaintext output.  
-- For reliability, always use **lossless image formats (PNG)** when embedding or extracting hidden data.
+[MIT](LICENSE)

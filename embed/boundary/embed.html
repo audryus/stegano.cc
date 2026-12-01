@@ -1,27 +1,94 @@
-{% extends "template/glass.html" %}
-{% block model %}
-<form enctype="multipart/form-data" method="post" action="/embed" x-data x-ref="form"
-    @submit="setTimeout(() => $refs.form.reset(), 100)">
-    <div class="space-y-5">
-        <fieldset class="fieldset">
-            <legend class="fieldset-legend">Secret Phrase</legend>
-            <textarea class="textarea textarea-bordered h-28 w-full validator" id="phrase" name="phrase" required
-                placeholder="Type your secret message..."></textarea>
-        </fieldset>
+{{define "content"}}
+<section class="page-head container">
+    {{template "breadcrumb" .Meta.Crumbs}}
+    <h1>Hide a secret in an image</h1>
+    <p class="lead">Encrypt your seed phrase and tuck it invisibly inside a photo. You'll download a PNG that looks
+        exactly like the original.</p>
+</section>
 
-        <fieldset class="fieldset">
-            <legend class="fieldset-legend">Image, Max size <p class="label font-bold text-base-content">2MB</p>
-            </legend>
-            <input id="file" name="file" type="file" accept="image/jpeg, image/png" class="file-input validator"
-                required x-ref="fileInput" @change="
-            fileName = $event.target.files[0]?.name || ''
-        " />
-            <p class="label">PNG recommended</p>
-        </fieldset>
+<div class="container tool">
+    <div class="card">
+        <form action="/embed" method="post" enctype="multipart/form-data" class="form" hx-boost="false" data-embed-form>
+            <div data-form-errors>{{template "errors" .Errors}}</div>
 
+            <fieldset class="step-block">
+                <legend><span class="step-dot">1</span> Your secret</legend>
+                <div class="field">
+                    <label class="label visually-hidden" for="phrase">Secret</label>
+                    <textarea class="input textarea" id="phrase" name="phrase" rows="4" required maxlength="4096"
+                        spellcheck="false" autocapitalize="off" autocomplete="off" data-wordcount="phrase-count"
+                        placeholder="e.g. your 12 or 24-word recovery phrase">{{index .Form "phrase"}}</textarea>
+                    <p class="hint" id="phrase-count" aria-live="polite">A seed phrase or any text up to 4,096 characters.</p>
+                </div>
+            </fieldset>
 
-        <button class="btn btn-primary w-full mt-4">Embed</button>
+            <fieldset class="step-block">
+                <legend><span class="step-dot">2</span> Protection</legend>
+                <div class="segmented" role="radiogroup" aria-label="Protection">
+                    <label>
+                        <input type="radio" name="mode" value="encrypt" id="mode-encrypt" {{if ne (index .Form "mode") "sealed"}}checked{{end}}>
+                        <span><strong>Encrypt it for me</strong><small>Recommended</small></span>
+                    </label>
+                    <label>
+                        <input type="radio" name="mode" value="sealed" id="mode-sealed" {{if eq (index .Form "mode") "sealed"}}checked{{end}}>
+                        <span><strong>Already encrypted</strong><small>Text from Encrypt</small></span>
+                    </label>
+                </div>
+                <div class="mode-encrypt-only">
+                    {{template "password" (dict "id" "password" "name" "password" "label" "Password" "autocomplete" "new-password" "minlength" 8 "strength" true "hint" "At least 8 characters. You'll need it to reveal the secret.")}}
+                    {{template "password" (dict "id" "confirm" "name" "confirm" "label" "Confirm password" "autocomplete" "new-password" "match" "password" "hint" "Type the same password again.")}}
+                </div>
+                <p class="hint mode-sealed-only">Paste the full text produced by <a href="/encrypt">Encrypt</a> above. It's hidden as-is.</p>
+            </fieldset>
+
+            <fieldset class="step-block">
+                <legend><span class="step-dot">3</span> Cover image</legend>
+                {{template "dropzone" (dict "id" "file" "name" "file" "label" "Image" "required" true "hint" "PNG or JPEG, up to 10 MB. The result is always a PNG.")}}
+            </fieldset>
+
+            {{template "submit" "Hide & download PNG"}}
+        </form>
+
+        <div class="result" data-embed-result hidden tabindex="-1">
+            <div class="result-head">
+                <span class="result-icon">{{template "icon-check"}}</span>
+                <div>
+                    <h2>Your secret is hidden</h2>
+                    <p>The download should have started. If not, use the button below.</p>
+                </div>
+            </div>
+            <img class="result-preview" alt="Preview of the image containing your hidden secret" data-embed-preview>
+            <div class="btn-row">
+                <a class="btn btn-primary" href="#" download data-embed-download>{{template "icon-download"}}<span>Download PNG</span></a>
+                <a class="btn btn-ghost" href="/decrypt">{{template "icon-key"}}<span>Test it on Reveal</span></a>
+            </div>
+            <p class="result-foot"><a href="/embed">Hide another secret</a></p>
+        </div>
     </div>
-</form>
 
-{% endblock %}
+    <aside class="aside" aria-label="Tips">
+        <div class="tip tip-warn">
+            <h2>{{template "icon-alert"}} Keep the PNG untouched</h2>
+            <p>Chat apps and social networks <strong>re-compress photos and erase the hidden data</strong>. Send or
+                store the image as a <em>file</em> (email attachment, cloud drive, USB) and never edit or convert it.</p>
+        </div>
+        <div class="tip">
+            <h2>{{template "icon-shield"}} Tips</h2>
+            <ul>
+                <li>Pick a photo that blends in with your gallery.</li>
+                <li>Keep the password somewhere else, like a password manager.</li>
+                <li>Make two copies of the image in different places.</li>
+                <li>Check your backup right away with <a href="/decrypt">Reveal</a>.</li>
+            </ul>
+        </div>
+    </aside>
+</div>
+
+<section class="container prose">
+    <h2>What happens to your image?</h2>
+    <p>Stegano.cc writes the encrypted text into the least significant bit of the red, green and blue values of the
+        first pixels, a change of at most 1/255 that is invisible to the eye. A typical 24-word phrase needs fewer than
+        1,000 pixels. The result is saved as a lossless PNG so every bit survives. Nothing is stored on our side: the
+        image is processed in memory and sent straight back to you.</p>
+</section>
+{{end}}

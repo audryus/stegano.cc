@@ -1,0 +1,99 @@
+{{define "layout"}}<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{.Meta.Title}}</title>
+    <meta name="description" content="{{.Meta.Description}}">
+    {{- if .Meta.NoIndex}}
+    <meta name="robots" content="noindex, nofollow">
+    {{- else}}
+    <meta name="robots" content="index, follow, max-image-preview:large">
+    {{- end}}
+    <link rel="canonical" href="{{abs .Meta.Path}}">
+    <meta name="theme-color" content="#120818">
+    <meta name="color-scheme" content="dark">
+    <meta name="application-name" content="{{.Site.Name}}">
+
+    <link rel="icon" href="/favicon.ico" sizes="48x48">
+    <link rel="icon" href="{{asset "favicon/favicon.svg"}}" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="{{asset "favicon/apple-touch-icon.png"}}">
+    <link rel="manifest" href="/site.webmanifest">
+
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="{{.Site.Name}}">
+    <meta property="og:locale" content="en_US">
+    <meta property="og:title" content="{{.Meta.Title}}">
+    <meta property="og:description" content="{{.Meta.Description}}">
+    <meta property="og:url" content="{{abs .Meta.Path}}">
+    <meta property="og:image" content="{{abs "/public/images/og.png"}}">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Stegano.cc: hide an encrypted seed phrase inside a photo">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="{{.Meta.Title}}">
+    <meta name="twitter:description" content="{{.Meta.Description}}">
+    <meta name="twitter:image" content="{{abs "/public/images/og.png"}}">
+
+    <link rel="stylesheet" href="{{asset "css/app.css"}}">
+    <meta name="htmx-config" content='{"historyCacheSize":0,"refreshOnHistoryMiss":true,"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false,"globalViewTransitions":true,"scrollIntoViewOnBoost":false,"responseHandling":[{"code":"204","swap":false},{"code":"...","swap":true}]}'>
+    <script defer src="{{asset "js/htmx.js"}}"></script>
+    <script defer src="{{asset "js/app.js"}}"></script>
+    {{- if .Meta.Crumbs}}
+    <script type="application/ld+json">{{jsonld (breadcrumbs .Meta.Crumbs)}}</script>
+    {{- end}}
+    {{- range .Meta.JSONLD}}
+    <script type="application/ld+json">{{jsonld .}}</script>
+    {{- end}}
+</head>
+
+<body hx-boost="true">
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="site-header">
+        <div class="container header-inner">
+            <a class="brand" href="/" aria-label="{{.Site.Name}} home">
+                {{template "logo"}}
+                <span class="brand-name">Stegano<span class="brand-tld">.cc</span></span>
+            </a>
+            <nav class="nav" aria-label="Tools">
+                <a href="/encrypt" {{if eq .Meta.Nav "encrypt"}}aria-current="page" {{end}}>{{template "icon-lock"}}<span>Encrypt</span></a>
+                <a href="/embed" {{if eq .Meta.Nav "embed"}}aria-current="page" {{end}}>{{template "icon-image"}}<span>Hide</span></a>
+                <a href="/decrypt" {{if eq .Meta.Nav "decrypt"}}aria-current="page" {{end}}>{{template "icon-key"}}<span>Reveal</span></a>
+            </nav>
+        </div>
+    </header>
+
+    <main id="main" tabindex="-1">
+        {{template "content" .}}
+    </main>
+
+    <footer class="site-footer">
+        <div class="container footer-grid">
+            <div class="footer-brand">
+                <a class="brand" href="/">{{template "logo"}}<span class="brand-name">Stegano<span class="brand-tld">.cc</span></span></a>
+                <p>Encrypt your BIP39 seed phrase and hide it inside an ordinary photo. Free, no account, nothing stored.</p>
+            </div>
+            <nav aria-label="Tools" class="footer-col">
+                <h2>Tools</h2>
+                <a href="/encrypt">Encrypt a secret</a>
+                <a href="/embed">Hide a secret in an image</a>
+                <a href="/decrypt">Reveal a hidden secret</a>
+            </nav>
+            <nav aria-label="Learn" class="footer-col">
+                <h2>Learn</h2>
+                <a href="/#how">How it works</a>
+                <a href="/#security">Security</a>
+                <a href="/#faq">FAQ</a>
+            </nav>
+        </div>
+        <div class="container footer-bottom">
+            <span>© {{.Site.Year}} {{.Site.Name}}</span>
+            <span>v{{.Site.Version}} · MIT licensed</span>
+        </div>
+    </footer>
+</body>
+
+</html>
+{{end}}

@@ -1,13 +1,23 @@
+// Package config loads the application configuration.
+//
+// Defaults come from the embedded config.yaml. When CONF_DIR is set, the
+// config.yaml in that directory is used instead. Environment variables always
+// override file values (see the env tags).
 package config
 
 import (
-	"log"
+	"bytes"
+	_ "embed"
+	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
+	"strings"
 
 	"github.com/ilyakaznacheev/cleanenv"
 )
+
+//go:embed config.yaml
+var defaults []byte
 
 type (
 	Config struct {
@@ -19,14 +29,16 @@ type (
 
 	Server struct {
 		Header string `yaml:"header"`
-		Addr   string `env-required:"true" yaml:"addr" env:"SERVER_ADDR"`
+		// Addr is the public base URL of the site (canonical links, sitemap, Open Graph).
+		Addr string `env-required:"true" yaml:"addr" env:"SERVER_ADDR"`
 	}
 
 	App struct {
-		Name      string `yaml:"name"`
-		Env       string `env-required:"true" yaml:"env" env:"ENV"`
-		Version   string `yaml:"version"`
-		RateLimit string `yaml:"rateLimit"  env:"RATE_LIMIT"`
+		Name    string `yaml:"name"`
+		Env     string `env-required:"true" yaml:"env" env:"ENV"`
+		Version string `yaml:"version" env:"APP_VERSION"`
+		// RateLimit is the number of form submissions allowed per client IP per minute.
+		RateLimit int `yaml:"rateLimit" env:"RATE_LIMIT" env-default:"20"`
 	}
 
 	Http struct {
@@ -38,21 +50,29 @@ type (
 	}
 )
 
-func New() Config {
-	dir := os.Getenv("CONF_DIR")
+// IsLocal reports whether the app runs in the local (development) environment.
+func (c Config) IsLocal() bool { return c.App.Env == "local" }
 
-	if len(dir) == 0 {
-		_, file, _, _ := runtime.Caller(0)
-		dir = filepath.Dir(file)
-	}
+// BaseURL returns the public base URL without trailing slash.
+func (c Config) BaseURL() string { return strings.TrimRight(c.Server.Addr, "/") }
 
+// New loads the configuration.
+func New() (Config, error) {
 	var cfg Config
 
-	err := cleanenv.ReadConfig(dir+"/config.yaml", &cfg)
-	if err != nil {
-		log.Fatalf("config load error: %s", err)
-		panic(err)
+	if dir := os.Getenv("CONF_DIR"); dir != "" {
+		path := filepath.Join(dir, "config.yaml")
+		if err := cleanenv.ReadConfig(path, &cfg); err != nil {
+			return cfg, fmt.Errorf("config: read %s: %w", path, err)
+		}
+		return cfg, nil
 	}
 
-	return cfg
+	if err := cleanenv.ParseYAML(bytes.NewReader(defaults), &cfg); err != nil {
+		return cfg, fmt.Errorf("config: parse embedded defaults: %w", err)
+	}
+	if err := cleanenv.ReadEnv(&cfg); err != nil {
+		return cfg, fmt.Errorf("config: read env: %w", err)
+	}
+	return cfg, nil
 }

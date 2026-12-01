@@ -1,53 +1,70 @@
+// Package control holds the encrypt use case.
 package control
 
 import (
-	"crypto/aes"
-	"crypto/cipher"
-	"crypto/rand"
-	"encoding/base64"
-	"fmt"
-	_ "image/jpeg"
-	"io"
+	"errors"
+	"strings"
+	"unicode/utf8"
 
-	"github.com/audryus/steganocc/key"
+	"github.com/audryus/steganocc/entity/cipher"
+	"github.com/audryus/steganocc/entity/problem"
 )
 
-func Encrypt(password, message string) (string, error) {
-	// Generate salt and derive key
-	salt := make([]byte, 16)
-	if _, err := io.ReadFull(rand.Reader, salt); err != nil {
-		return "", fmt.Errorf("failed to generate salt: %v", err)
-	}
-	myKey, err := key.DeriveAESFromPassword(password, salt)
-	if err != nil {
-		return "", fmt.Errorf("derive AES Key From Password: %v", err)
-	}
-	// Encrypt the message (returns nonce+ciphertext)
-	encrypted, err := encryptMessage([]byte(message), myKey)
-	if err != nil {
-		return "", fmt.Errorf("encryption failed: %v", err)
-	}
-	// Append the salt so it can be extracted later for key derivation
-	encrypted = append(encrypted, salt...)
-	encoded := base64.StdEncoding.EncodeToString(encrypted)
+const (
+	// MinPasswordLength is enforced for every new encryption.
+	MinPasswordLength = 8
+	// MaxSecretLength bounds the secret, in characters.
+	MaxSecretLength = 4096
+)
 
-	return encoded, nil
+// Validation problems shown to users.
+var (
+	ErrPasswordRequired = problem.Error("Enter a password.")
+	ErrPasswordTooShort = problem.Error("Use a password with at least 8 characters.")
+	ErrPasswordMismatch = problem.Error("The two passwords don't match.")
+	ErrSecretRequired   = problem.Error("Enter the secret you want to protect.")
+	ErrSecretTooLong    = problem.Error("Your secret is too long (4096 characters max).")
+)
+
+// Input is what the user submits to encrypt a secret.
+type Input struct {
+	Password string
+	Confirm  string
+	Secret   string
 }
 
-// encryptMessage encrypts the plaintext using AES-GCM and returns nonce+ciphertext
-func encryptMessage(plaintext, key []byte) ([]byte, error) {
-	block, err := aes.NewCipher(key)
-	if err != nil {
-		return nil, fmt.Errorf("failed to create cipher: %v", err)
+// Validate checks the input and returns every problem found, joined.
+func (in Input) Validate() error {
+	var errs []error
+	switch {
+	case in.Password == "":
+		errs = append(errs, ErrPasswordRequired)
+	case utf8.RuneCountInString(in.Password) < MinPasswordLength:
+		errs = append(errs, ErrPasswordTooShort)
+	case in.Confirm != in.Password:
+		errs = append(errs, ErrPasswordMismatch)
 	}
-	gcm, err := cipher.NewGCM(block)
-	if err != nil {
-		return nil, fmt.Errorf("failed to create GCM: %v", err)
+	errs = append(errs, ValidateSecret(in.Secret))
+	return errors.Join(errs...)
+}
+
+// ValidateSecret checks the secret alone.
+func ValidateSecret(secret string) error {
+	secret = strings.TrimSpace(secret)
+	switch {
+	case secret == "":
+		return ErrSecretRequired
+	case utf8.RuneCountInString(secret) > MaxSecretLength:
+		return ErrSecretTooLong
 	}
-	nonce := make([]byte, gcm.NonceSize())
-	if _, err := io.ReadFull(rand.Reader, nonce); err != nil {
-		return nil, fmt.Errorf("failed to generate nonce: %v", err)
+	return nil
+}
+
+// Encrypt validates the input and returns the encrypted secret as base64 text.
+// Leading and trailing whitespace of the secret is ignored.
+func Encrypt(in Input) (string, error) {
+	if err := in.Validate(); err != nil {
+		return "", err
 	}
-	ciphertext := gcm.Seal(nonce, nonce, plaintext, nil)
-	return ciphertext, nil
+	return cipher.Seal(in.Password, []byte(strings.TrimSpace(in.Secret)))
 }
