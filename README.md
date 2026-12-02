@@ -3,7 +3,7 @@
 [![CI](https://github.com/audryus/stegano.cc/actions/workflows/ci.yml/badge.svg?branch=trunk)](https://github.com/audryus/stegano.cc/actions/workflows/ci.yml?query=branch%3Atrunk)
 [![Release](https://github.com/audryus/stegano.cc/actions/workflows/release.yml/badge.svg)](https://github.com/audryus/stegano.cc/actions/workflows/release.yml)
 [![Latest release](https://img.shields.io/github/v/release/audryus/stegano.cc?sort=semver)](https://github.com/audryus/stegano.cc/releases/latest)
-[![Docker image](https://img.shields.io/docker/v/audryus/stegano-cc?sort=semver&label=docker)](https://hub.docker.com/r/audryus/stegano-cc)
+[![Docker image](https://img.shields.io/docker/v/audryus/stegano-cc?sort=semver&label=docker&arch=arm64)](https://hub.docker.com/r/audryus/stegano-cc)
 [![Go version](https://img.shields.io/github/go-mod/go-version/audryus/stegano.cc)](go.mod)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
