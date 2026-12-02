@@ -7,5 +7,6 @@ services:
     ports:
       - "3000:3000"
     environment:
-      # Example environment variables (adjust as needed)
+      # optional: a config.yaml in $CONF_DIR overrides the embedded defaults
+      # (mount one there; a missing file is ignored)
       - CONF_DIR=./config
