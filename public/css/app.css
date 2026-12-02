@@ -176,6 +176,83 @@ main {
     height: 2rem;
 }
 
+/* filled icons (brand marks) */
+.icon-solid {
+    fill: currentColor;
+    stroke: none;
+}
+
+/* ---------- GitHub corner ribbon ---------- */
+/* A black "tape" across the top-right corner. The wrapper clips the band and
+   ignores the mouse, so only the tape itself is clickable. Hidden where it
+   would run into the navigation; the footer links to GitHub on every size. */
+.gh-ribbon {
+    position: absolute;
+    top: 0;
+    right: 0;
+    z-index: 60;
+    width: 156px;
+    height: 156px;
+    overflow: hidden;
+    pointer-events: none;
+    text-decoration: none;
+}
+
+.gh-ribbon-band {
+    position: absolute;
+    top: 46px;
+    right: -64px;
+    width: 260px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0;
+    background: linear-gradient(180deg, #1a1320, #050307);
+    color: #fff;
+    font-size: 0.85rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+    outline: 1px dashed rgb(255 255 255 / 0.3);
+    outline-offset: -4px;
+    box-shadow: 0 4px 14px rgb(0 0 0 / 0.55), 0 0 0 1px rgb(255 255 255 / 0.06);
+    transform: rotate(45deg);
+    pointer-events: auto;
+    transition: background-color 0.2s, color 0.2s, box-shadow 0.2s;
+}
+
+.gh-ribbon-band .icon {
+    width: 1.15rem;
+    height: 1.15rem;
+}
+
+.gh-ribbon:hover .gh-ribbon-band {
+    color: #ff7a9c;
+    box-shadow: 0 4px 18px rgb(255 61 110 / 0.45), 0 0 0 1px rgb(255 61 110 / 0.4);
+}
+
+.gh-ribbon:focus-visible {
+    box-shadow: none;
+}
+
+.gh-ribbon:focus-visible .gh-ribbon-band {
+    outline: 2px solid var(--primary);
+    outline-offset: -3px;
+}
+
+@media (max-width: 1399px) {
+    .gh-ribbon {
+        display: none;
+    }
+}
+
+@media print {
+    .gh-ribbon {
+        display: none;
+    }
+}
+
 /* ---------- Header ---------- */
 .site-header {
     position: sticky;

@@ -1,5 +1,12 @@
 # stegano.cc
 
+[![CI](https://github.com/audryus/stegano.cc/actions/workflows/ci.yml/badge.svg?branch=trunk)](https://github.com/audryus/stegano.cc/actions/workflows/ci.yml?query=branch%3Atrunk)
+[![Release](https://github.com/audryus/stegano.cc/actions/workflows/release.yml/badge.svg)](https://github.com/audryus/stegano.cc/actions/workflows/release.yml)
+[![Latest release](https://img.shields.io/github/v/release/audryus/stegano.cc?sort=semver)](https://github.com/audryus/stegano.cc/releases/latest)
+[![Docker image](https://img.shields.io/docker/v/audryus/stegano-cc?sort=semver&label=docker)](https://hub.docker.com/r/audryus/stegano-cc)
+[![Go version](https://img.shields.io/github/go-mod/go-version/audryus/stegano.cc)](go.mod)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 **stegano.cc** encrypts a secret, such as a BIP39 wallet recovery phrase, with a password, then hides it invisibly inside an ordinary photo. To get the secret back you need both the image **and** the password.
 
 - 🔐 **Encrypt**: AES-256-GCM, key derived with PBKDF2-SHA256 (100,000 rounds, random 16-byte salt).
