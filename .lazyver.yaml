@@ -1,8 +1,8 @@
-version: v1.4.0
+version: v1.4.1
 major: 1
 minor: 4
-patch: 0
+patch: 1
 kind: semver
 lastHash: 4e5112ff9517f114cded8c38cbfc28fbae19ed35
-pendingCount: 4
-last: 2026-12-01T20:56:29.477028616-03:00
+pendingCount: 5
+last: 2026-12-01T21:07:26.53866539-03:00

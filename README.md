@@ -38,9 +38,9 @@ The version lives in `.lazyver.yaml` and is managed by [lazyver](https://github.
 1. Run `make version` once per clone. It installs the git hooks.
 2. Commit with conventional messages (`feat:`, `fix:`, …). The hook bumps `.lazyver.yaml` inside the same commit.
 3. Push a branch. **Auto PR** opens a PR to `trunk`, or refreshes the description of the open one, showing the commits and the version that will be released. **CI** runs `go mod tidy -diff`, gofmt, vet, the race-enabled tests and a build. It also checks that the version is new: no existing tag, and higher than both the latest tag and trunk's version. You can run the same check locally with `make release-check`. govulncheck runs too, but only for information.
-4. Merge. CI tests the merged result on `trunk`, creates the `vX.Y.Z` tag and runs **Release**. Release builds `linux/arm64`, pushes `audryus/stegano-cc:vX.Y.Z` and `:latest` to Docker Hub, and creates a GitHub release with generated notes.
+4. Merge. CI tests the merged result on `trunk`, creates the `vX.Y.Z` tag and starts **Release** on that tag, as its own run. Release builds `linux/arm64`, pushes `audryus/stegano-cc:vX.Y.Z` and `:latest` to Docker Hub, and creates a GitHub release with generated notes.
 
-Pushing a `v*` tag by hand also triggers Release. To re-release an existing tag, run the Release workflow manually.
+Pushing a `v*` tag by hand also triggers Release. To re-release an existing tag, open Release in the Actions tab, click "Run workflow" and pick the tag under "Use workflow from".
 
 ### Configuration
 

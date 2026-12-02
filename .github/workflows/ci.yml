@@ -1,6 +1,6 @@
 # Pull request: test + check that .lazyver.yaml holds a new version.
 # Push to trunk: test the merged result, tag it with the lazyver version, then
-# run the release workflow for that tag (build, Docker push, GitHub release).
+# start the Release workflow on that tag (build, Docker push, GitHub release).
 name: CI
 
 on:
@@ -79,10 +79,8 @@ jobs:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
-      contents: write
-    outputs:
-      tag: ${{ steps.tag.outputs.tag }}
-      created: ${{ steps.tag.outputs.created }}
+      contents: write # push the tag
+      actions: write # start the Release workflow on it
     steps:
       - uses: actions/checkout@v4
 
@@ -109,15 +107,14 @@ jobs:
           echo "created=true" >> "$GITHUB_OUTPUT"
           echo "Tagged **$version**" >> "$GITHUB_STEP_SUMMARY"
 
-  # A tag pushed with GITHUB_TOKEN does not trigger other workflows, so the
-  # release is called directly. Tags pushed by hand trigger release.yml itself.
-  release:
-    name: Release
-    needs: tag
-    if: needs.tag.outputs.created == 'true'
-    uses: ./.github/workflows/release.yml
-    with:
-      tag: ${{ needs.tag.outputs.tag }}
-    permissions:
-      contents: write
-    secrets: inherit
+      # A tag pushed with GITHUB_TOKEN does not trigger `on: push: tags`, but
+      # GITHUB_TOKEN may dispatch a workflow: this runs Release on the tag ref,
+      # as its own run. (Tags pushed by hand trigger Release directly.)
+      - name: Start Release on the tag
+        if: steps.tag.outputs.created == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG"
+          echo "Release started on **$TAG**: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/workflows/release.yml" >> "$GITHUB_STEP_SUMMARY"
