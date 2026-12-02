@@ -191,6 +191,9 @@ main {
     top: 0;
     right: 0;
     z-index: 60;
+    /* its own view-transition layer: otherwise, while htmx switches pages, the
+       ribbon is part of the root snapshot and the header's layer covers it */
+    view-transition-name: gh-ribbon;
     width: 156px;
     height: 156px;
     overflow: hidden;
@@ -1658,6 +1661,17 @@ form:has(#mode-sealed:checked) .mode-sealed-only {
 ::view-transition-old(tool-card),
 ::view-transition-new(tool-card) {
     animation-duration: 0.25s;
+}
+
+/* the ribbon is the same on every page: keep it still, above the header */
+::view-transition-group(gh-ribbon),
+::view-transition-old(gh-ribbon),
+::view-transition-new(gh-ribbon) {
+    animation: none;
+}
+
+::view-transition-old(gh-ribbon) {
+    display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
